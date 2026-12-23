@@ -1,0 +1,54 @@
+name: Personal checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: mvn -B -f backend/pom.xml verify
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: postgres:16
+        env:
+          POSTGRES_DB: personal
+          POSTGRES_USER: personal
+          POSTGRES_PASSWORD: disposable-ci-only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U personal" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: mvn -B -f ../backend/pom.xml -DskipTests package
+      - run: npm ci
+      - run: npm run build && npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          DB_PASSWORD=disposable-ci-only java -jar ../backend/target/personal-0.1.0.jar &
+          npm start -- --hostname 127.0.0.1 &
+          npm run demo &
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:4100/ -o /dev/null
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/api/auth/csrf -o /dev/null
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/ -o /dev/null
+          PW_BROWSER_FIXTURE=yes npm test

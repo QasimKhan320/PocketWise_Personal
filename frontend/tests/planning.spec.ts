@@ -1,0 +1,75 @@
+import {test,expect} from "@playwright/test"
+import {spend} from "../planning"
+import {today} from "../book"
+
+test("monthly budget respects refunds, boundaries and transfers",()=>{
+ const entry={id:"1",kind:"Expense",description:"Books",source:"a",destination:null,day:"2026-04-30",amount:1500,category:"Books"}
+ expect(spend([entry,{...entry,day:"2026-05-01"},{...entry,kind:"Refund",amount:100},{...entry,kind:"Transfer"}],
+ {month:"2026-04-01",category:"books",amount:2000})).toBe(1400n)
+})
+
+test("planning from salary to renewal",async({page})=>{
+ test.skip(process.env.PW_BROWSER_FIXTURE!=="yes")
+ test.setTimeout(45000)
+ const name="plan_"+Date.now()
+ const root="http://127.0.0.1:3000"
+ const request=page.request
+ const headers=async()=>({"X-CSRF-TOKEN":(await (await request.get(root+"/api/auth/csrf")).json()).csrf})
+ const login={username:name,password:"Planning test user only"}
+ await request.post(root+"/api/auth/register",{headers:await headers(),data:login})
+ await request.post(root+"/api/auth/login",{headers:await headers(),form:login})
+ await request.post(root+"/api/accounts",{headers:await headers(),data:{name:"Everyday",opening:0,day:today(),kind:"Bank"}})
+ await request.post(root+"/api/pockets",{headers:await headers(),data:{name:"Travel"}})
+ await page.goto(root)
+ const dialog=page.locator("dialog[open]")
+ const click=(name:string)=>page.getByRole("button",{name,exact:true}).click({timeout:5000})
+ const save=async()=>{
+  await dialog.getByRole("button",{name:"Save",exact:true}).click()
+  await expect(dialog).toHaveCount(0)
+ }
+ await click("Planning")
+ await click("Set budget")
+ await dialog.getByLabel("Category").fill("Subscriptions")
+ await dialog.getByLabel("Limit (PKR)").fill("1500")
+ await save()
+ await click("New goal")
+ await dialog.getByLabel("Target (PKR)").fill("10000")
+ await save()
+ await click("Set split")
+ await dialog.getByLabel("Travel (%)").fill("20")
+ await save()
+ await click("+ Transaction")
+ await dialog.getByLabel("Type").selectOption("Income")
+ await dialog.getByLabel(/Salary/).check()
+ await dialog.getByLabel("Amount (PKR)").fill("50000")
+ await dialog.getByLabel("Description").fill("Salary")
+ await expect(dialog.locator(".splitPreview")).toContainText("Rs. 10,000")
+ await save()
+ await expect(page.locator(".planner")).toContainText("Goal reached")
+ await click("New payment")
+ await dialog.getByLabel("Payment name").fill("Streaming")
+ await dialog.getByLabel("Payment type").selectOption("Subscription")
+ await dialog.getByLabel("Category").fill("Subscriptions")
+ await dialog.getByLabel("Amount (PKR)").fill("1350")
+ await save()
+ await click("Review payment")
+ await click("Record expense")
+ await expect(page.locator(".planner")).toContainText("Rs. 150 left")
+ if(process.env.PW_SCREENSHOTS)await page.screenshot({path:"../.tools/planning.png",fullPage:true})
+ await page.setViewportSize({width:360,height:780})
+ expect(await page.evaluate(()=>document.body.scrollWidth)).toBeLessThanOrEqual(360)
+ await page.getByRole("button",{name:/Notifications/}).click()
+ await expect(page.locator(".notice")).toHaveCount(2)
+ await page.getByRole("button",{name:"Dismiss"}).first().click()
+ await expect(page.locator(".notice")).toHaveCount(1)
+ await page.reload()
+ await page.getByRole("button",{name:/Notifications/}).click()
+ await expect(page.locator(".notice")).toHaveCount(1)
+ await page.getByLabel("Goals",{exact:true}).uncheck()
+ await expect(page.locator(".notice")).toHaveCount(0)
+ await page.reload()
+ await page.getByRole("button",{name:/Notifications/}).click()
+ await expect(page.getByLabel("Goals",{exact:true})).not.toBeChecked()
+ await click("Overview")
+ await expect(page.locator(".hero h2")).toContainText("48,650")
+})

@@ -1,0 +1,23 @@
+.planNav{display:flex;gap:6px;padding:20px 0 0;flex-wrap:wrap}
+.planNav button{background:transparent;border:0;color:var(--muted)}
+.planNav button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.planNav b{background:#ccf498;padding:1px 7px;color:#154735;border-radius:16px}
+.planner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding-bottom:64px}
+.planner h2{display:flex;align-items:center;gap:9px}
+.planner h2 svg{color:#379279;width:22px;height:22px}
+.planBanner,.planner .wide{grid-column:1/-1}
+.planBanner{padding:26px 30px;border-radius:22px;background:linear-gradient(112deg,#103d35,#17614e);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;color:white}
+.planBanner h2{font-size:32px;flex-wrap:wrap}.planBanner h2 span{font-size:18px;color:#c8e9d7}
+.planBanner input{color:var(--ink)}.planBanner small{color:#c6f59a;letter-spacing:1.4px}
+.planItem,.notice{border-top:1px solid var(--line);padding:14px 0 0;margin-top:16px;overflow-wrap:anywhere}
+.planner progress{display:block;width:100%;height:9px;border:0;appearance:none;border-radius:9px;overflow:hidden;margin:10px 0;background:var(--wash);accent-color:#34886e}
+.planner progress::-webkit-progress-bar{background:var(--wash)}.planner progress::-webkit-progress-value{background:#34886e;border-radius:9px}
+.planner .over::-webkit-progress-value{background:#d5694d}.danger{color:#bd4936}.night .danger{color:#ffc4ac}
+.splitPreview{background:var(--wash);padding:12px 16px;border-radius:12px;font-size:14px;margin-top:10px;overflow-wrap:anywhere}
+.splitPreview .bar+.bar{margin-top:6px}.splitPreview .bar:last-of-type{border-top:1px solid var(--line);padding-top:8px}
+.share,.pair{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px}
+.share{grid-template-columns:1fr 110px;overflow-wrap:anywhere}
+.inbox .actions{margin-top:20px;gap:20px}.inbox label,.tick{display:flex;align-items:center;gap:6px}
+.inbox input,.tick input[type=checkbox]{width:16px;height:16px;accent-color:#28765d;margin:0}
+@media(max-width:760px){.planner{grid-template-columns:minmax(0,1fr)}.planBanner{padding:20px}.planNav button{padding:8px 9px;gap:4px}.planBanner h2{font-size:24px}.pair{grid-template-columns:1fr}}
+@media print{.planNav{display:none}}

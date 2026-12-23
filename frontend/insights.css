@@ -1,0 +1,28 @@
+.planNav{gap:3px}.planNav button{padding:9px 13px}.planNav button:hover{background:var(--wash);color:var(--ink)}
+.planner h3{font-size:clamp(22px,3vw,32px);letter-spacing:-1px;margin-top:14px;overflow-wrap:anywhere;font-weight:650}
+summary{cursor:pointer;font-weight:600;font-size:14px}details{margin-top:14px}
+.planner form,.assistant form{margin-top:20px}.planner form button{justify-self:start}
+.pulse{background:linear-gradient(115deg,#0c352c,#1d6956);color:white}.pulse p,.pulse small{color:#d3e6db}
+.healthRow{display:flex;gap:24px;align-items:center}.healthRow span{font-weight:600;color:#c6f59a}
+.dial{width:122px;height:122px;border-radius:50%;display:grid;place-items:center;flex:none}.dial b{display:grid;align-content:center;width:100px;height:100px;text-align:center;border-radius:50%;font-size:36px;background:#103d35;line-height:1.25}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.facts div{background:var(--wash);border-radius:14px;padding:16px;overflow-wrap:anywhere}
+.facts strong{font-size:18px;margin-top:6px}
+.trend{display:flex;gap:8px;margin:12px 0}.trend button{display:grid;gap:6px;flex:1;min-width:0;border:none;padding:4px;font-size:12px}
+.trend button:hover{background:var(--wash)}.trend span{display:flex;align-items:end;justify-content:center;gap:5px;border-bottom:1px solid var(--line);height:145px}
+.trend i{width:24%;max-width:38px;border-radius:6px 6px 0 0}
+.trend i,.legend span:before{background:#269373}.trend i+i,.legend span+span:before{background:#e29b56}
+.legend{display:flex;gap:16px;font-size:13px;margin-bottom:10px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.categoryItem{margin-top:10px;width:100%;justify-content:space-between;text-transform:capitalize;overflow-wrap:anywhere}
+.categoryItem[aria-pressed=true]{background:var(--wash);border-color:#269373}
+.assistant{max-width:840px;margin:0 auto 48px}.assistant h2{display:flex;gap:8px;align-items:center}
+.assistant input{margin-top:8px}.assistant form{grid-template-columns:1fr auto;align-items:end;margin-bottom:16px}
+.assistant .actions{margin:18px 0}.assistant .planItem{background:var(--wash);padding:20px;border:0;border-radius:14px}
+.assistant p{margin:8px 0 12px}.assistant .link{background:none}
+@media(max-width:760px){
+ .facts{grid-template-columns:1fr 1fr}.facts div{padding:10px}.facts strong{font-size:15px}
+ .planNav{display:grid;grid-template-columns:repeat(3,1fr)}.planNav button{padding:8px 4px;font-size:12px}
+ .planNav button:last-child{grid-column:span 3}.healthRow{flex-direction:column;text-align:center;gap:12px}
+ .insights .actions{flex-wrap:wrap;max-width:100%}.insights .actions label{max-width:100%}.trend{gap:2px}.trend button{font-size:11px}
+ .assistant form{grid-template-columns:1fr}.assistant,.planner .card{padding:16px}
+}
