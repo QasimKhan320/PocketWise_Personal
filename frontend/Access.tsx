@@ -64,12 +64,13 @@ export function Access({refresh}:{refresh:()=>Promise<void>}){
 export type Write=(path:string,body:unknown,method?:string,idempotencyKey?:string)=>Promise<void>
 
 export function Onboard({write,exit}:{write:Write,exit:()=>void}){
+ const [requestKey]=useState(()=>crypto.randomUUID())
  const [busy,lock]=useState(false),[error,fail]=useState("")
  async function create(e:FormEvent<HTMLFormElement>){
   e.preventDefault()
   const form=new FormData(e.currentTarget)
   lock(true);fail("")
-  try{await write("accounts",{kind:form.get("kind"),name:form.get("name"),day:form.get("day"),opening:paisas(String(form.get("amount")))})}
+  try{await write("accounts",{requestKey,kind:form.get("kind"),name:form.get("name"),day:form.get("day"),opening:paisas(String(form.get("amount")))})}
   catch(e){fail((e as Error).message)}
   finally{lock(false)}
  }

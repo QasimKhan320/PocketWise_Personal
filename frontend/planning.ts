@@ -9,8 +9,8 @@ export type Bill={id:string,name:string,amount:number,category:string,due:string
  account:string,pocket:string|null,status:string,revision:number,subscription:boolean}
 export type Plan={budgets:Budget[],goals:Goal[],rules:Rule[],schedules:Bill[],
  paid:{schedule:string,due:string,journal:string}[],hidden:string[]}
-export type Correction = {original:string,reversal:string,replacement:string,amount:number,description:string,category:string,source:string}
-export type PersonalBook=Book & {corrections:Correction[],pockets:Pool,plan:Plan,debts:Debt[],payments:{id:string,debt:string}[],statements:{account:string,day:string,closing:string,reviewed:boolean}[],links:{account:string,row_id:string,journal:string}[]}
+export type Correction = {day:string,destinationDay?:string,destination:string|null,original:string,reversal:string,replacement:string,amount:number,description:string,category:string,source:string|null}
+export type PersonalBook=Book & {pending:import("./book").Pending[],corrections:Correction[],pockets:Pool,plan:Plan,debts:Debt[],payments:{id:string,debt:string}[],statements:{account:string,day:string,closing:string,reviewed:boolean}[],links:{account:string,row_id:string,journal:string}[]}
 export const categories=["Groceries","Rent","Transport","Bills","Subscriptions","Health","Education","Shopping","Dining","Other","Uncategorized"]
 export function categoryList(book:PersonalBook){
  return Array.from(new Set([...categories,...book.plan.budgets.map(b=>b.category),

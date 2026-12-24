@@ -18,7 +18,7 @@ export function mapped(headers:string[],index:number,mapping?:Mapping){
  return c
 }
 export type Line={day:string,description:string,signed:string,balance?:bigint,page?:number}
-export type Statement={lines:Line[],format:string,opening?:bigint,closing?:bigint,checks?:number,ocr?:boolean}
+export type Statement={lines:Line[],format:string,opening?:bigint,closing?:bigint,checks?:number,ocr?:boolean,sequence?:"forward"|"reverse"|"ambiguous"}
 
 export function clean(value:unknown){
  return String(value??"").normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g,"").replace(/\s+/g," ").trim()
@@ -41,7 +41,10 @@ export function detect(headers:string[]){
  for(const [i,h] of headers.entries()){
   const key=field(h)
   if(key){
-   if(c[key]!=null)return {}
+   if(key==="date"&&c.date!=null){
+    if(/value/i.test(h))continue
+    if(!/value/i.test(headers[c.date]))return {}
+   }else if(c[key]!=null)return {}
    c[key]=i
   }
  }
@@ -63,6 +66,27 @@ export function dateOf(value:unknown,order="DMY"){
  let day=Number(d[1]),month=named?months.indexOf(d[2].slice(0,3).toLowerCase())+1:Number(d[2])
  if(!named&&order==="MDY")[month,day]=[day,month]
  return [d[3],String(month).padStart(2,"0"),String(day).padStart(2,"0")].join("-")
+}
+
+export class AmbiguousDate extends Error{
+ constructor(readonly sample:string){super("Which date does "+sample+" mean?")}
+}
+function validDay(day:string){
+ return !!day && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10)===day
+}
+export function inferOrder(values:unknown[],order=""){
+ if(order==="DMY"||order==="MDY")return order
+ let dmy=true,mdy=true,sample=""
+ for(const v of values){
+  const d=dateOf(v),m=dateOf(v,"MDY")
+  if(d===m)continue
+  if(!validDay(d))dmy=false
+  if(!validDay(m))mdy=false
+  sample ||= clean(v)
+ }
+ if(dmy&&mdy&&sample)throw new AmbiguousDate(sample)
+ if(!dmy&&!mdy)throw Error("Mixed date formats or impossible dates. Check the date column.")
+ return dmy?"DMY":"MDY"
 }
 
 export function parseMoney(value:unknown,where:string){
@@ -101,10 +125,13 @@ export function normalize(row:unknown[],c:Columns,where:string,order="DMY"):Line
 
 export function validate(s:Statement){
  if(!s.lines.length||s.lines.length>1000)throw Error("Expected 1–1,000 transactions.")
- if(s.lines[0].balance==null)return s
  const chronological=s.lines.every((l,i)=>!i||s.lines[i-1].day<=l.day)
  const reversed=s.lines.every((l,i)=>!i||s.lines[i-1].day>=l.day)
- if(!chronological&&!reversed)throw Error("Statement dates are out of sequence. Check page order and the selected date format. Nothing was saved.")
+ if(s.lines[0].balance==null){
+  s.sequence=chronological!==reversed&&new Set(s.lines.map(l=>l.day)).size===s.lines.length?
+   chronological?"forward":"reverse":"ambiguous"
+  return s
+ }
  function mismatch(lines:Line[]){
   let previous=s.opening
   for(const row of lines){
@@ -122,8 +149,9 @@ export function validate(s:Statement){
     ". Statement closing balance is PKR "+decimal(s.closing)+". Check the last page and whether all transactions for this period were included."
   }
  }
- const first=mismatch(chronological?s.lines:[...s.lines].reverse())
- if(first&&!(chronological&&reversed&&!mismatch([...s.lines].reverse())))throw Error(first+" Nothing was saved.")
+ const forward=mismatch(s.lines),backward=mismatch([...s.lines].reverse())
+ if(forward&&backward)throw Error((reversed&&!chronological?backward:forward)+" Nothing was saved.")
+ s.sequence=forward?"reverse":backward?"forward":"ambiguous"
  s.checks=s.lines.length-1+Number(s.opening!=null)+Number(s.closing!=null)
  return s
 }

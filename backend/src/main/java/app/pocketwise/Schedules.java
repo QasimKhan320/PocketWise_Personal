@@ -19,7 +19,9 @@ class Schedules {
     private final Ledger ledger;
     private final Planning plans;
     private final Pockets pockets;
-    Schedules(JdbcTemplate db,Ledger ledger,Planning plans,Pockets pockets) {
+    private final Commands commands;
+    Schedules(JdbcTemplate db,Ledger ledger,Planning plans,Pockets pockets,Commands commands) {
+        this.commands=commands;
         this.db=db; this.ledger=ledger; this.plans=plans; this.pockets=pockets;
     }
 
@@ -35,6 +37,9 @@ class Schedules {
     void save(Principal p,@Valid @RequestBody Schedule s) {
         String owner=p.getName();
         pockets.lock(owner);
+        if(!Boolean.TRUE.equals(db.queryForObject(
+            "select exists(select 1 from accounts where owner=? and id=? and not archived)",
+            Boolean.class,owner,s.account())))throw new ResponseStatusException(CONFLICT);
         if(s.pocket()!=null) plans.active(owner,s.pocket());
         if(s.revision()==null) {
             db.update("""
@@ -65,6 +70,7 @@ class Schedules {
     void confirm(Principal p,@PathVariable UUID id,@Valid @RequestBody Payment pay) {
         String owner=p.getName();
         pockets.lock(owner);
+        if(commands.replay(owner,"occurrence-"+pay.due(),id,pay))return;
         var s=db.query("""
             select * from schedules where owner=? and id=? and due=? and status='Active' and revision=?
             """,(r,i)->new Schedule(id,r.getString("name"),r.getLong("amount"),r.getObject("account",UUID.class),

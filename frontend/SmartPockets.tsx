@@ -50,14 +50,14 @@ export function SmartPockets({pool,write}:{pool:Pool,write:Write}){
  <button className="link" onClick={()=>open("Move money",p)}>Allocate</button></div>)}
  </div>
  {!pool.items.length&&<p>Start with a pocket for rent, food or savings. Moving money here won’t change your bank balance.</p>}
- {BigInt(pool.unassigned)<0n&&<p role="alert">Spending exceeded unassigned funds. Release money from a pocket or record missing income.</p>}
+ {BigInt(pool.unassigned)<0n&&<p role="alert">Coverage gap Rs. {money(-BigInt(pool.unassigned))} · Rs. 0 available to allocate. Release money from a pocket or record missing income.</p>}
  <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault()}}>
  <form key={id} onSubmit={submit}>
  <h2>{mode}</h2>
  {mode==="Move money"?<>
  <label>From pocket<select value={source} onChange={e=>{from(e.target.value);if(e.target.value===destination)to(source)}}>
  {options.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
- <small>Available Rs. {money(available)}</small>
+ <small>Available Rs. {money(available>0n?available:0n)}</small>
  <label>To pocket<select value={destination} onChange={e=>to(e.target.value)}>{options.map(p=><option key={p.id} disabled={p.id===source} value={p.id}>{p.name}</option>)}</select></label>
  <label>Amount (PKR)<input required inputMode="decimal" name="amount"/></label>
  <small>Select Unassigned as the destination to release money.</small>

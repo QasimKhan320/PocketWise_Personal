@@ -95,8 +95,10 @@ class Pockets {
     }
 
     // Called only for newly inserted expenses, within the ledger's transaction.
-    void consume(String owner,Ledger.Entry e) {
-        BigInteger amount=balance(owner,e.pocket()).min(BigInteger.valueOf(e.amount()));
+    void consume(String owner,Ledger.Entry e, Map<UUID,BigInteger> balances) {
+        var available=balances.computeIfAbsent(e.pocket(),id->balance(owner,id));
+        BigInteger amount=available.min(BigInteger.valueOf(e.amount()));
+        balances.put(e.pocket(),available.subtract(amount));
         if(amount.signum()>0) db.update("""
             insert into pocket_movements(owner,id,source,amount,journal) values (?,?,?,?,?)
             """,owner,UUID.randomUUID(),e.pocket(),amount.longValueExact(),e.id());
@@ -105,4 +107,3 @@ class Pockets {
     @ExceptionHandler(DataIntegrityViolationException.class) @ResponseStatus(CONFLICT)
     void conflict() {}
 }
-

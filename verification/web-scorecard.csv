@@ -1,0 +1,7 @@
+participant_id,route_order,sign_in_seconds,tea_seconds,lunch_seconds,juice_seconds,dinner_seconds,assisted_tasks,failed_saves,correction_unaided,food_explained_unaided,transfer_understood_unaided,preferred_route,main_friction
+T01,ABBA,,,,,,,,,,,,
+T02,BAAB,,,,,,,,,,,,
+T03,ABBA,,,,,,,,,,,,
+T04,BAAB,,,,,,,,,,,,
+T05,ABBA,,,,,,,,,,,,
+T06,BAAB,,,,,,,,,,,,

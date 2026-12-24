@@ -81,6 +81,7 @@ class Planning {
         List<Rule> rules=db.query("select pocket,bps from salary_rules where owner=?",
             (r,i)->new Rule(r.getObject(1,UUID.class),r.getInt(2)),owner);
         for(var rule:rules) {
+            db.update("insert into salary_splits values (?,?,?,?)",owner,salary.id(),rule.pocket(),rule.bps());
             long amount=Math.multiplyExact(salary.amount(),rule.bps())/10000;
             if(amount>0)db.update("""
                 insert into pocket_movements(owner,id,destination,amount,salary_id) values (?,?,?,?,?)

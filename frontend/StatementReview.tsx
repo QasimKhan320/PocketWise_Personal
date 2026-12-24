@@ -16,13 +16,15 @@ export function ReviewSummary({statement,rows}:{statement:Statement,rows:{entry:
   r[entry.kind==="Income"?0:1]+=BigInt(entry.amount)
   return r
  },[0n,0n])
- const selected=rows.filter(r=>r.checked)
+ const matched=rows.filter(r=>r.checked&&r.choice.startsWith("match:")).length
  return <section className="splitPreview"><strong>{statement.format} · {rows.length} rows</strong>
+ <small>{statement.checks?statement.checks+" balance checks passed":"No running balance checks available"} · {matched} matched to existing records</small>
+ <details><summary>Statement totals and review tips</summary>
  <div className="bar"><span>Credits</span><b>Rs. {money(totals[0])}</b></div>
  <div className="bar"><span>Debits</span><b>Rs. {money(totals[1])}</b></div>
  {statement.opening!=null&&<div className="bar">Opening balance <b>Rs. {money(statement.opening)}</b></div>}
  {statement.closing!=null&&<div className="bar">Closing balance <b>Rs. {money(statement.closing)}</b></div>}
- <small>{statement.checks?statement.checks+" balance checks passed":"No running balance checks available"} · Full statement totals</small>
- <p>{selected.length} selected · {selected.filter(r=>r.choice.startsWith("match:")).length} matched to existing records</p>
+ <small>Totals cover the whole file. Edit sensitive descriptions before saving. Possible matches start unchecked. Transfer wording starts as pending until you choose an action.</small>
+ </details>
  </section>
 }

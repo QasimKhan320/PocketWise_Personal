@@ -25,13 +25,13 @@ export function Analytics({book}:{book:PersonalBook}){
  <b>{score.score??"—"}<small>out of 100</small></b></div>
  <div><h2>Financial health · {current}</h2>
  <p>{score.score===null?"Record monthly income, an expense and a plan to see a score.":"A snapshot of your recorded habits across all accounts. This is not a credit score."}</p>
- <span>{score.rate===null?"Savings rate unavailable":score.rate+"% savings rate"} · {score.over.length} budgets over limit</span>
+ <span>{score.rate===null?"Savings rate unavailable":score.rate+"% savings rate"}{book.plan.budgets.length>0&&" · "+score.over.length+" budgets over limit"}</span>
  </div></div>
  <details><summary>How this score works</summary>
  <p>Each factor earns a share of its points. Missing factors are excluded and available weights scale to 100. The 20% savings target is a product default. Partial months and missing records can distort this estimate.</p>
  {score.parts.map(p=><p key={p.label}>{p.label} · {p.ratio===null?"No data":(p.weight*p.ratio).toFixed(1)+" / "+p.weight} · {p.detail}</p>)}</details>
  </section>
- <section className="card wide"><div className="bar"><h2><Scale/> Current position</h2><strong>{rs(score.now.closing+owed-debt)} net</strong></div>
+ <section className="card wide"><div className="bar"><h2><Scale/> Current position</h2><strong>{rs(score.now.closingOwned+owed-debt)} net</strong></div>
  <div className="facts">{[["Cash & accounts",score.now.closing],["Owed to me",owed],["I owe",debt],["Unassigned",book.pockets.unassigned]].map(([key,v])=><div key={String(key)}><small>{String(key)}</small><strong>{rs(v)}</strong></div>)}</div>
  <p>{fresh.length} accounts without a verified statement · {book.statements.filter(s=>!s.reviewed).length} reviews reopened</p>
  {!!book.plan.goals.length&&<details><summary>Goal progress</summary>{book.plan.goals.map(g=><p key={g.pocket}>{book.pockets.items.find(p=>p.id===g.pocket)?.name} · {rs(balance(book,g.pocket))} of {rs(g.target)}</p>)}</details>}
@@ -53,9 +53,11 @@ export function Analytics({book}:{book:PersonalBook}){
  <section className="card"><h2>Spending by category</h2>
  {!categories.length&&<p>No expenses or refunds in this selection.</p>}
  {categories.map(([key,n])=><button className="categoryItem" key={key} aria-pressed={filter===key} onClick={()=>focus(filter===key?"":key)}><span>{key}</span><b>{rs(n)}</b></button>)}
+ <p>Opening settled {rs(result.opening)} · Closing settled {rs(result.closing)} · Transfers {rs(result.transfers)}</p>
+ {!account&&<p>In transit {rs(result.openingTransit)} → {rs(result.closingTransit)} · Total owned {rs(result.openingOwned)} → {rs(result.closingOwned)}</p>}
  <p>Choose a category to filter the records. Exports cover the selected account and month.</p>
- <button onClick={()=>download(result,name,month+"-01",monthRange(month)[1])}>Export month CSV</button></section>
+ <button onClick={()=>download(result,name,month+"-01",monthRange(month)[1],!account)}>Export month CSV</button></section>
  <section className="card"><div className="bar"><h2>{filter||"Source records"}</h2>{filter&&<button onClick={()=>focus("")}>Clear</button>}</div>
- {rows.map(r=><div className="row" key={r.id}>{r.change<0n?<ArrowDownRight/>:<ArrowUpRight/>}<div>{r.description}<small>{r.day} · {r.kind}</small></div><b>{r.change===0n?<>{rs(r.amount)}<small>Internal · no net change</small></>:rs(r.change)}</b></div>)}</section>
+ {rows.map(r=><div className="row" key={r.id}>{r.change<0n?<ArrowDownRight/>:<ArrowUpRight/>}<div>{r.description}<small>{r.dates} · {r.kind}</small></div><b>{r.change===0n?<>{rs(r.amount)}<small>Internal · no net change</small></>:rs(r.change)}</b></div>)}</section>
  </div>
 }

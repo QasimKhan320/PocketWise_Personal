@@ -10,3 +10,16 @@ aside,.card,dialog{border:1px solid var(--line);border-radius:20px;background:va
 dialog{width:min(460px,95%);margin:auto;color:inherit;max-height:90vh}dialog::backdrop{background:#072e2780}form{display:grid;gap:14px}[role=alert]{color:#bd4936}dialog input[type=checkbox]{width:auto;display:inline}
 @media(max-width:760px){.grid-main{display:flex;flex-direction:column;align-items:stretch;gap:14px}aside,.card,.hero{padding:16px}aside{display:flex;overflow:auto;gap:5px}aside h2,aside p{display:none}aside button{min-width:max-content;padding:10px}.heading{padding:20px 0}.tag{font-size:11px;padding:5px}.brand{font-size:17px}.bar,.actions{gap:6px}.stats strong{font-size:16px}.stats{font-size:12px}button{padding:9px;font-size:13px}header .bar{height:64px}.dates{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dates input{font-size:12px;padding:5px}.row{font-size:14px}}
 @media print{button,aside,.heading,.rings,dialog,.actions{display:none!important}.grid-main{display:block}.shell,.hero,.hero *,.card,.tag,header,small,input{color:black!important;background:white!important}.row{break-inside:avoid}.wrap{width:100%}}
+.positions{border-collapse:collapse;width:100%;font-size:14px;overflow-wrap:anywhere;table-layout:fixed}
+.positions th,.positions td{padding:8px 2px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.positions th:first-child{text-align:left}
+.breakdown{display:grid;gap:6px;margin:16px 0;overflow-wrap:anywhere}
+.currentPosition,.card,.hero{min-width:0;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #168ac2;outline-offset:3px}
+@media(max-width:500px){button{min-height:40px}header .bar{height:auto;min-height:64px;padding:6px 0}.stats{flex-wrap:wrap}dialog input,dialog select{font-size:16px}}
+@media print{.currentPosition,.screenOnly,.dates,nav,.pocketPanel{display:none!important}.positions,.breakdown{break-inside:avoid}.card,.hero,.shell,article{overflow:visible!important;box-shadow:none}.row{break-inside:avoid}}
+.row>b{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row>div{min-width:0}
+.currentPosition{margin-bottom:18px}
+.currentPosition p,.breakdown,.screenOnly{margin:10px 0}
+@media(max-width:500px){.row{gap:7px}.row>button{padding:8px}.row>b{font-size:13px}.row>div small{font-size:11px}}

@@ -22,7 +22,7 @@ summary{cursor:pointer;font-weight:600;font-size:14px}details{margin-top:14px}
 @media(max-width:760px){
  .facts{grid-template-columns:1fr 1fr}.facts div{padding:10px}.facts strong{font-size:15px}
  .planNav{display:grid;grid-template-columns:repeat(3,1fr)}.planNav button{padding:8px 4px;font-size:12px}
- .planNav button:last-child{grid-column:span 3}.healthRow{flex-direction:column;text-align:center;gap:12px}
+ .healthRow{flex-direction:column;text-align:center;gap:12px}
  .insights .actions{flex-wrap:wrap;max-width:100%}.insights .actions label{max-width:100%}.trend{gap:2px}.trend button{font-size:11px}
  .assistant form{grid-template-columns:1fr}.assistant,.planner .card{padding:16px}
 }

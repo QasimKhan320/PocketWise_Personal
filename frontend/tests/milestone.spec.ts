@@ -43,6 +43,7 @@ test("Udhaar, reconciliation, analytics and offline privacy",async({page})=>{
   await dialog.getByLabel("Statement").setInputFiles({name:"test.csv",mimeType:"text/csv",buffer:Buffer.from("Date,Description,Amount\n"+today()+",Topup,"+amount)})
   await click("Review")
   await dialog.getByLabel("Action for Topup").selectOption({label:choice})
+  if(choice.startsWith("Transfer"))await dialog.getByLabel("Confirmed credit date").fill(today())
   await click("Confirm selected")
   await expect(dialog).toHaveCount(0)
  }

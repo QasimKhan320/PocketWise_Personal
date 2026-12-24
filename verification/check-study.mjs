@@ -1,0 +1,31 @@
+// Run only inside the disposable rehearsal started by Web-Rehearsal.ps1.
+import {createRequire} from "node:module"
+import {randomUUID} from "node:crypto"
+const {chromium}=createRequire(process.cwd()+"/package.json")("@playwright/test")
+const browser=await chromium.launch({channel:"msedge",headless:true})
+try{
+ const page=await browser.newPage({viewport:{width:1366,height:768}})
+ page.setDefaultTimeout(8000)
+ await page.goto("http://127.0.0.2:3310/")
+ const click=name=>page.getByRole("button",{name,exact:true}).click()
+ const password=randomUUID()
+ await click("Create a profile")
+ await page.getByLabel("Username").fill("rehearsal_check")
+ await page.getByLabel("Password",{exact:true}).fill(password)
+ await click("Create profile")
+ await page.getByRole("button",{name:/I saved it/}).click()
+ await page.getByLabel("Password",{exact:true}).fill(password)
+ await click("Sign in")
+ await page.locator('input[name="name"]').fill("Bank A")
+ await page.locator('input[name="amount"]').fill("8000")
+ await page.locator(".setup form button").first().click()
+ await page.locator(".hero h2").filter({hasText:"8,000"}).waitFor()
+ await click("Quick expense")
+ await page.getByLabel("Description",{exact:true}).fill("Test purchase")
+ await page.getByLabel("Amount (PKR)",{exact:true}).fill("200")
+ await click("Save")
+ await page.locator(".hero h2").filter({hasText:"7,800"}).waitFor()
+ await click("Sign out")
+ await page.getByText("Welcome back",{exact:true}).waitFor()
+ console.log("Desktop rehearsal passed: registration, sign-in, account, expense, balance and sign-out.")
+}finally{await browser.close()}

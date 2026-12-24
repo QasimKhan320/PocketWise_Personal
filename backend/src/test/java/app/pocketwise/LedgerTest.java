@@ -184,7 +184,7 @@ class LedgerTest {
         schedules.save(user,new Schedules.Schedule(id,"Streaming",1000L,a,null,"Media","Monthly",jan,true,"Active",null));
         var pay=new Schedules.Payment(jan,jan,0,null);
         schedules.confirm(user,id,pay);
-        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->schedules.confirm(user,id,pay));
+        schedules.confirm(user,id,pay); // replay of a lost confirmation response
         LocalDate feb=LocalDate.of(2025,2,28);
         var paid=item("Expense",1000,a,null);
         ledger.post(user,new Ledger.Batch(List.of(paid)));
@@ -220,6 +220,7 @@ class LedgerTest {
         UUID a=account(owner,"Cash"),id=UUID.randomUUID();
         settlement.loan(user,new Settlement.Loan(new Settlement.Cash(id,a,day,10000),"Sam","Borrowed",day.plusDays(4)));
         var payment=new Settlement.Cash(UUID.randomUUID(),a,day,3000);
+        settlement.repay(user,id,payment);
         settlement.repay(user,id,payment);
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
             ()->settlement.repay(user,id,new Settlement.Cash(UUID.randomUUID(),a,day,7001)));
@@ -309,11 +310,11 @@ class LedgerTest {
         assertEquals(status, error.getStatusCode().value());
     }
 
-    @Test void linkedOrNonExpenseJournalsCannotBeCorrected() {
+    @Test void linkedOrOpeningJournalsCannotBeCorrected() {
         String owner = UUID.randomUUID().toString();
         java.security.Principal user = () -> owner;
         UUID account = account(owner, "Bank");
-        var income = item("Income", 500, null, account);
+        var income = item("Opening", 500, null, account);
         var expense = item("Expense", 100, account, null);
         ledger.post(user, new Ledger.Batch(List.of(income, expense)));
         var link = new Settlement.Link(UUID.randomUUID(), expense.id(), day, 100, true);
@@ -341,4 +342,143 @@ class LedgerTest {
         assertEquals(1, sql.queryForObject("select count(*) from journals where owner=?", Integer.class, owner));
         assertEquals(0, sql.queryForObject("select count(*) from expense_corrections where owner=?", Integer.class, owner));
     }
+
+    @Test void referenceScenarioAndOverlappingStatementEvidence() {
+        String owner=UUID.randomUUID().toString();
+        java.security.Principal user=()->owner;
+        UUID bank=account(owner,"Bank A"),wallet=account(owner,"Wallet B");
+        var salary=item("Income",10000000,null,bank);
+        ledger.post(user,new Ledger.Batch(List.of(salary)));
+        var ids=new HashMap<String,UUID>();
+        Map.of("Rent",3000000L,"Food",1500000L,"Savings",2000000L).forEach((name,amount)->{
+            pockets.create(user,new Pockets.Label(name));
+            UUID pocket=pockets.summary(owner).items().stream().filter(p->p.name().equals(name)).findFirst().orElseThrow().id();
+            ids.put(name,pocket);
+            pockets.move(user,new Pockets.Move(UUID.randomUUID(),null,pocket,amount));
+        });
+        var food=new Ledger.Entry(UUID.randomUUID(),day,"Expense","Lunch",150000L,bank,null,ids.get("Food"),"Dining",false);
+        var transfer=item("Transfer",500000,bank,wallet);
+        ledger.post(user,new Ledger.Batch(List.of(food,transfer)));
+        for(int i=0;i<2;i++){
+            var statement=new Settlement.Import(bank,List.of(),List.of(
+                new Settlement.Link(UUID.randomUUID(),salary.id(),day,10000000,false),
+                new Settlement.Link(UUID.randomUUID(),food.id(),day,150000,true),
+                new Settlement.Link(UUID.randomUUID(),transfer.id(),day,500000,true)),List.of(),UUID.randomUUID(),List.of());
+            settlement.reconcileRows(user,statement);
+            settlement.reconcileRows(user,statement);
+        }
+        settlement.reconcileRows(user,new Settlement.Import(wallet,List.of(),List.of(
+            new Settlement.Link(UUID.randomUUID(),transfer.id(),day,500000,false))));
+        assertEquals(7,count(owner,"statement_links"));
+        assertEquals(4,count(owner,"bank_events"));
+        assertEquals(3,count(owner,"journals"));
+        assertEquals(9350000L,balanceThrough(owner,bank,day));
+        assertEquals(500000L,balanceThrough(owner,wallet,day));
+        assertEquals("3500000",pockets.summary(owner).unassigned());
+        assertEquals("1350000",pockets.summary(owner).items().getFirst().balance());
+    }
+
+    private int count(String owner,String table){
+        return sql.queryForObject("select count(*) from "+table+" where owner=?",Integer.class,owner);
+    }
+
+    private long balanceThrough(String owner,UUID account,LocalDate date){
+        return sql.queryForObject("""
+            select coalesce(sum(paisas),0) from postings where owner=? and account=? and effective_day<=?
+            """,Long.class,owner,account,date);
+    }
+
+    @Test void transferCorrectionOffsetsBothOriginalDaysAndReopensOnlyAffectedCloses(){
+        String owner=UUID.randomUUID().toString();
+        java.security.Principal user=()->owner;
+        UUID a=account(owner,"Bank"),b=account(owner,"Wallet");
+        var nov=LocalDate.of(2025,11,30);
+        var dec=nov.plusDays(1);
+        var t=new Ledger.Entry(UUID.randomUUID(),nov,"Transfer","Top up",500000L,a,b,null,null,false,dec);
+        ledger.post(user,new Ledger.Batch(List.of(item("Opening",1000000,null,a),t)));
+        assertEquals(1000000L,balanceThrough(owner,a,nov.minusDays(1)));
+        assertEquals(500000L,balanceThrough(owner,a,nov));
+        assertEquals(0L,balanceThrough(owner,b,nov));
+        assertEquals(500000L,balanceThrough(owner,b,dec));
+        settlement.close(user,new Settlement.Closing(b,nov,java.math.BigInteger.ZERO));
+        settlement.close(user,new Settlement.Closing(b,dec,java.math.BigInteger.valueOf(500000)));
+        var corrected=corrections.correct(user,t.id(),UUID.randomUUID(),
+            new ExpenseCorrections.Change(500000L,"Top up",null,nov,dec.plusDays(1)));
+        assertEquals(List.of(true,false),sql.queryForList("select reviewed from statements where owner=? order by day",Boolean.class,owner));
+        assertEquals(0L,balanceThrough(owner,b,dec));
+        assertEquals(500000L,balanceThrough(owner,b,dec.plusDays(1)));
+        assertStatus(409,()->settlement.reconcileRows(user,new Settlement.Import(b,List.of(),List.of(
+            new Settlement.Link(UUID.randomUUID(),corrected.replacement(),dec,500000,false)))));
+        settlement.reconcileRows(user,new Settlement.Import(b,List.of(),List.of(
+            new Settlement.Link(UUID.randomUUID(),corrected.replacement(),dec.plusDays(1),500000,false))));
+        assertEquals("1000000",pockets.summary(owner).unassigned());
+    }
+
+    @Test void salaryCorrectionsUseHistoricalRulesAndRejectSpentAllocation(){
+        String owner=UUID.randomUUID().toString();
+        java.security.Principal user=()->owner;
+        UUID bank=account(owner,"Bank");
+        pockets.create(user,new Pockets.Label("Food"));
+        var food=pockets.summary(owner).items().getFirst().id();
+        planning.rules(user,new Planning.Rules(List.of(new Planning.Rule(food,3333))));
+        var salary=new Ledger.Entry(UUID.randomUUID(),day,"Income","Pay",1000L,null,bank,null,null,true);
+        ledger.post(user,new Ledger.Batch(List.of(salary)));
+        planning.rules(user,new Planning.Rules(List.of()));
+        var result=corrections.correct(user,salary.id(),UUID.randomUUID(),new ExpenseCorrections.Change(2001L,"Pay",null));
+        assertEquals("666",pockets.summary(owner).items().getFirst().balance());
+        pockets.move(user,new Pockets.Move(UUID.randomUUID(),food,null,650L));
+        assertStatus(422,()->corrections.correct(user,result.replacement(),UUID.randomUUID(),
+            new ExpenseCorrections.Change(100L,"Pay",null)));
+        assertEquals("16",pockets.summary(owner).items().getFirst().balance());
+        assertEquals(3,count(owner,"journals"));
+        var refund=item("Refund",200,null,bank);
+        ledger.post(user,new Ledger.Batch(List.of(refund)));
+        corrections.correct(user,refund.id(),UUID.randomUUID(),new ExpenseCorrections.Change(100L,"Return","Food"));
+        assertEquals(2101L,balanceThrough(owner,bank,day));
+    }
+
+    @Test void pendingEvidenceBlocksClosingAndArchiveUntilResolved(){
+        String owner=UUID.randomUUID().toString();
+        java.security.Principal user=()->owner;
+        UUID bank=account(owner,"Bank"),wallet=account(owner,"Wallet"),row=UUID.randomUUID();
+        var close=new Settlement.Closing(bank,day,java.math.BigInteger.ZERO);
+        settlement.close(user,close);
+        var pending=new Settlement.Pending(row,day,true,500,"Sent");
+        var upload=new Settlement.Import(bank,List.of(),List.of(),List.of(pending),UUID.randomUUID(),List.of());
+        settlement.reconcileRows(user,upload);
+        settlement.reconcileRows(user,upload);
+        assertStatus(409,()->ledger.archive(user,bank));
+        assertStatus(409,()->settlement.close(user,close));
+        assertEquals(0,count(owner,"journals"));
+        var transfer=item("Transfer",500,bank,wallet);
+        settlement.reconcileRows(user,new Settlement.Import(bank,List.of(transfer),List.of(),List.of(),UUID.randomUUID(),List.of(row)));
+        assertEquals(0,count(owner,"pending_transfers"));
+        assertStatus(409,()->ledger.archive(user,bank));
+        ledger.post(user,new Ledger.Batch(List.of(item("Income",500,null,bank))));
+        ledger.archive(user,bank);
+        assertTrue(accounts.findByOwnerOrderByName(owner).getFirst().archived());
+        assertThrows(DataIntegrityViolationException.class,()->ledger.post(user,new Ledger.Batch(List.of(item("Income",50,null,bank)))));
+        assertEquals(2,count(owner,"journals"));
+    }
+
+    @Test void identicalPurchasesAndConcurrentImportReplay() throws Exception {
+        String owner=UUID.randomUUID().toString();
+        java.security.Principal user=()->owner;
+        UUID a=account(owner,"Bank"),key=UUID.randomUUID(),row=UUID.randomUUID();
+        var entries=List.of(item("Expense",10,a,null),item("Expense",10,a,null));
+        var upload=new Settlement.Import(a,entries,List.of(),List.of(),key,List.of(row,UUID.randomUUID()));
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var first=pool.submit(()->settlement.reconcileRows(user,upload));
+            var second=pool.submit(()->settlement.reconcileRows(user,upload));
+            first.get();second.get();
+        }
+        assertStatus(409,()->settlement.reconcileRows(user,new Settlement.Import(a,List.of(),List.of(),List.of(),key,List.of())));
+        assertStatus(409,()->settlement.reconcileRows(user,new Settlement.Import(a,List.of(item("Expense",15,a,null)),
+            List.of(),List.of(),UUID.randomUUID(),List.of(row))));
+        assertEquals(2,count(owner,"journals"));
+        assertEquals(2,count(owner,"statement_links"));
+        assertEquals(2,count(owner,"bank_events"));
+        assertEquals(-20L,balanceThrough(owner,a,day));
+    }
+
 }

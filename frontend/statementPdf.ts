@@ -1,5 +1,5 @@
 import {localReader,pageScale,photo,Progress} from "./ocr"
-import {clean,complete,detect,field,dateOf,mapped,Mapping,Line,normalize,parseMoney,Statement,validate} from "./statement"
+import {Columns,inferOrder,clean,complete,detect,field,dateOf,mapped,Mapping,Line,normalize,parseMoney,Statement,validate} from "./statement"
 
 export type Piece={x:number,y:number,w:number,h:number,text:string}
 export type Page={pieces:Piece[],height:number}
@@ -35,7 +35,8 @@ function summaryValue(lines:Row[],label:string){
   if(!cell)continue
   const next=lines[i+1]
   if(!next||next.y-lines[i].y>cell.h*3)continue
-  const value=next.parts.find(p=>Math.abs(p.x-cell.x)<cell.h*2)
+  const value=next.parts.find(p=>Math.min(Math.abs(p.x+p.w-cell.x-cell.w),Math.abs(p.x-cell.x),Math.abs(center(p)-center(cell)))<cell.h*2.5)
+  if(value&&/^[\d,.]+$/.test(clean(value.text)))return parseMoney(value.text,label)?.value
   if(value&&/^(?:[+-]\s*)?(?:PKR|Rs\.?)\s*[-+\d]/i.test(clean(value.text)))
    return parseMoney(value.text,label)?.value
  }
@@ -52,13 +53,21 @@ function inferHeader(rows:Row[],order:string){
  return first-1
 }
 
-export function parsePages(pages:Page[],order="DMY",mapping?:Mapping){
+export function parsePages(pages:Page[],order="",mapping?:Mapping){
  const out:Statement={format:"Text PDF",lines:[]}
  let mode=""
+ let hblHeads:Piece[]|undefined
+ const raw:{cells:unknown[],columns:Columns,where:string,page:number}[]=[]
  for(const [index,page] of pages.entries()){
   const rows=linesOf(page),where="Page "+(index+1)
   if(!rows.length)throw Error(where+" · No selectable text. Use a clear, upright scan or a spreadsheet export.")
   let header=rows.findIndex(line=>complete(detect(line.parts.map(p=>p.text))))
+  if(header<0&&hblHeads){
+   // HBL internet banking omits headings on continuation pages.
+   if(!rows.some(row=>row.parts.filter(p=>dateOf(p.text)).length>=2))throw Error(where+" · Expected HBL transactions.")
+   rows.unshift({y:0,parts:hblHeads})
+   header=0
+  }
   if(header<0)header=inferHeader(rows,order)
   if(header<0){
    if(mode==="table")throw Error(where+" · Missing transaction headings. "+error)
@@ -80,15 +89,19 @@ export function parsePages(pages:Page[],order="DMY",mapping?:Mapping){
   const meezan=columns.credit!=null&&columns.debit!=null&&columns.balance!=null&&
     /bookingdate/i.test(heads[columns.date!].text.replace(/\s/g,""))&&
     /availablebalance/i.test(heads[columns.balance].text.replace(/\s/g,""))
+  const hbl=columns.credit!=null&&columns.debit!=null&&columns.balance!=null&&
+   /transaction\s*date/i.test(heads[columns.date!].text)&&heads.some(h=>/value\s*date/i.test(h.text))
+  if(hbl)hblHeads=heads
   if(index===0){
-   out.format=meezan?"Meezan-style statement":"Bank table PDF"
-   if(meezan){
+   out.format=hbl?"HBL-style statement":meezan?"Meezan-style statement":"Bank table PDF"
+   if(meezan||hbl){
     out.opening=summaryValue(rows.slice(0,header),"opening balance")
     out.closing=summaryValue(rows.slice(0,header),"closing balance")
    }
   }
   const boundaries=heads.slice(1).map((right,i)=>{
    const left=heads[i]
+   if(hbl&&field(left.text)==="description")return right.x-3*right.h
    // Dates occupy less horizontal space than wrapped transaction descriptions.
    const ratio=(meezan&&field(left.text)==="date") ? .36 : .5
    return center(left)+(center(right)-center(left))*ratio
@@ -119,6 +132,10 @@ export function parsePages(pages:Page[],order="DMY",mapping?:Mapping){
    if(date||numeric){
     if(!date||!numeric)throw Error(where+" · Incomplete row near transaction "+(contents.length+1)+". Check the column layout.")
     contents.push(cells)
+   }else if(description&&!contents.length&&hbl&&raw.length){
+    const prior=raw.at(-1)!
+    const col=prior.columns.description!
+    prior.cells[col]=clean(prior.cells[col]+" "+description)
    }else if(description&&contents.length){
     const current=contents.at(-1)!
     current[columns.description!]=clean(current[columns.description!]+" "+description)
@@ -126,11 +143,11 @@ export function parsePages(pages:Page[],order="DMY",mapping?:Mapping){
   }
   if(!contents.length)throw Error(where+" · No readable transactions.")
   for(const [n,cells] of contents.entries()){
-   const line:Line=normalize(cells,columns,where+", transaction "+(n+1),order)
-   line.page=index+1
-   out.lines.push(line)
+   raw.push({cells,columns,where:where+", transaction "+(n+1),page:index+1})
   }
  }
+ const resolved=inferOrder(raw.map(r=>r.cells[r.columns.date!]),order)
+ for(const r of raw)out.lines.push({...normalize(r.cells,r.columns,r.where,resolved),page:r.page})
  return validate(out)
 }
 
